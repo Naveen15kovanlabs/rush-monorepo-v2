@@ -20,7 +20,7 @@ on:
           - nestjs-starter
           - vite-react-boilerplate
           - vitereact-docker-template
-          - with-docker
+          - next-starter
 
 permissions:
   contents: read
@@ -79,6 +79,7 @@ jobs:
         run: |
           set -euo pipefail
           npm install -g "@microsoft/rush@$(jq -r .rushVersion rush.json)" "pnpm@$(jq -r .pnpmVersion rush.json)"
+          export NEXT_PUBLIC_COMMIT_HASH="$(git -C apps/next-starter rev-parse HEAD)"
           rush install
           args=()
           for app in $(jq -r '.[]' <<<"$APPS"); do

@@ -11,9 +11,9 @@ case "$app" in
     cp -a "$dir/dist/." "$ctx/app/"
     cp ci/nginx.conf "$ctx/"
     recipe=static ;;
-  with-docker)
+  next-starter)
     cp -a "$dir/.next/standalone/." "$ctx/app/"
-    target="$ctx/app/apps/with-docker"
+    target="$ctx/app/apps/next-starter"
     test -f "$target/server.js"
     cp -a "$dir/public" "$target/"
     cp -a "$dir/.next/static" "$target/.next/"

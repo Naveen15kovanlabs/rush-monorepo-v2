@@ -18,7 +18,7 @@
 	path = apps/nestjs-starter
 	url = ../nestjs-starter.git
 	branch = main
-[submodule "apps/with-docker"]
-	path = apps/with-docker
-	url = ../with-docker.git
+[submodule "apps/next-starter"]
+	path = apps/next-starter
+	url = ../next-starter.git
 	branch = main

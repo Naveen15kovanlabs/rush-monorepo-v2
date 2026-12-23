@@ -26,8 +26,8 @@
                          "shouldPublish":  false
                      },
                      {
-                         "projectFolder":  "apps/with-docker",
-                         "packageName":  "with-docker",
+                         "projectFolder":  "apps/next-starter",
+                         "packageName":  "next_starter",
                          "shouldPublish":  false
                      }
                  ],
