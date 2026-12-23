@@ -1,0 +1,21 @@
+name: Notify Rush parent
+on:
+  push:
+    branches: [main]
+permissions: {}
+jobs:
+  notify:
+    if: ${{ !github.event.deleted && vars.RUSH_PARENT != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch the pushed commit
+        env:
+          GH_TOKEN: ${{ secrets.PARENT_DISPATCH_TOKEN }}
+          PARENT: ${{ vars.RUSH_PARENT }}
+          CHILD_PATH: ${{ vars.RUSH_CHILD_PATH }}
+        run: |
+          set -euo pipefail
+          jq -n --arg path "${CHILD_PATH:?}" --arg repo "$GITHUB_REPOSITORY" \
+            --arg sha "$GITHUB_SHA" --arg branch "$GITHUB_REF_NAME" \
+            '{event_type:"child-push",client_payload:{$path,$repo,$sha,$branch}}' |
+            gh api --method POST "repos/${PARENT:?}/dispatches" --input -

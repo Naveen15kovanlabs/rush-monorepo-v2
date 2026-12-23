@@ -1,0 +1,24 @@
+[submodule "apps/vite-react-boilerplate"]
+	path = apps/vite-react-boilerplate
+	url = ../vite-react-boilerplate.git
+	branch = main
+[submodule "apps/vitereact-docker-template"]
+	path = apps/vitereact-docker-template
+	url = ../ViteReact-Docker-Template.git
+	branch = main
+[submodule "apps/express-demo"]
+	path = apps/express-demo
+	url = ../express-demo.git
+	branch = main
+[submodule "apps/fastify-typescript-starter"]
+	path = apps/fastify-typescript-starter
+	url = ../fastify-typescript-starter.git
+	branch = main
+[submodule "apps/nestjs-starter"]
+	path = apps/nestjs-starter
+	url = ../nestjs-starter.git
+	branch = main
+[submodule "apps/with-docker"]
+	path = apps/with-docker
+	url = ../with-docker.git
+	branch = main

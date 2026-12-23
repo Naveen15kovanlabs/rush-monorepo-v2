@@ -1,0 +1,159 @@
+name: Rush images
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  repository_dispatch:
+    types: [child-push]
+  workflow_dispatch:
+    inputs:
+      app:
+        description: App directory or all
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - express-demo
+          - fastify-typescript-starter
+          - nestjs-starter
+          - vite-react-boilerplate
+          - vitereact-docker-template
+          - with-docker
+
+permissions:
+  contents: read
+
+env:
+  CHILD_PATH: ${{ github.event.client_payload.path }}
+  CHILD_SHA: ${{ github.event.client_payload.sha }}
+  CHILD_BRANCH: ${{ github.event.client_payload.branch }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.select.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: select
+        env:
+          TARGET: ${{ inputs.app }}
+          CHILD_REPO: ${{ github.event.client_payload.repo }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash ci/select.sh
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.apps != '[]'
+    runs-on: ubuntu-latest
+    env:
+      APPS: ${{ needs.plan.outputs.apps }}
+      APP_TRACING_ROOT: ${{ github.workspace }}
+      HUSKY: '0'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify branch membership and switch to exact child revision
+        if: github.event_name == 'repository_dispatch'
+        run: |
+          set -euo pipefail
+          cd "$CHILD_PATH"
+          git fetch origin "refs/heads/$CHILD_BRANCH"
+          git merge-base --is-ancestor "$CHILD_SHA" FETCH_HEAD
+          git checkout --detach "$CHILD_SHA"
+          test "$(git rev-parse HEAD)" = "$CHILD_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install and compile
+        run: |
+          set -euo pipefail
+          npm install -g "@microsoft/rush@$(jq -r .rushVersion rush.json)" "pnpm@$(jq -r .pnpmVersion rush.json)"
+          rush install
+          args=()
+          for app in $(jq -r '.[]' <<<"$APPS"); do
+            package=$(jq -er --arg app "$app" '.projects[] | select((.projectFolder | split("/")[1]) == $app) | .packageName' rush.json)
+            args+=(--to "$package")
+          done
+          rush rebuild "${args[@]}"
+      - name: Package selected images
+        run: |
+          set -euo pipefail
+          mkdir images
+          for app in $(jq -r '.[]' <<<"$APPS"); do
+            bash ci/image.sh "$app"
+          done
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: images
+          path: images/*.tar
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    needs: [plan, build]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.plan.outputs.apps) }}
+    concurrency:
+      group: ghcr-${{ matrix.app }}-${{ github.sha }}-${{ github.event.client_payload.sha || 'parent' }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: images
+          path: images
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push only absent SHA tags
+        env:
+          app: ${{ matrix.app }}
+        run: |
+          set -euo pipefail
+          files=(images/"$app".*.tar)
+          test "${#files[@]}" = 1
+          sha=${files[0]%.tar}
+          sha=${sha##*.}
+          [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
+          tag="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$app:$sha-$GITHUB_SHA"
+          if docker manifest inspect "$tag" > /dev/null 2>err; then
+            echo "Already published: $tag"
+            exit 0
+          fi
+          grep -Eiq 'manifest unknown|no such manifest|manifest_unknown|: not found' err || { cat err; exit 1; }
+          docker load -i "${files[0]}"
+          docker tag "local/$app:$sha" "$tag"
+          docker push "$tag"
+
+  pin:
+    needs: publish
+    if: github.event_name == 'repository_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: true
+      - run: bash ci/pin.sh

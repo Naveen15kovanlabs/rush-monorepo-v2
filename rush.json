@@ -1,0 +1,37 @@
+{
+    "projects":  [
+                     {
+                         "projectFolder":  "apps/express-demo",
+                         "packageName":  "express-demo",
+                         "shouldPublish":  false
+                     },
+                     {
+                         "projectFolder":  "apps/fastify-typescript-starter",
+                         "packageName":  "fastify-typescipt-starter",
+                         "shouldPublish":  false
+                     },
+                     {
+                         "projectFolder":  "apps/nestjs-starter",
+                         "packageName":  "wavezync-nest-starter",
+                         "shouldPublish":  false
+                     },
+                     {
+                         "projectFolder":  "apps/vite-react-boilerplate",
+                         "packageName":  "vite-react-boilerplate",
+                         "shouldPublish":  false
+                     },
+                     {
+                         "projectFolder":  "apps/vitereact-docker-template/frontend/app",
+                         "packageName":  "app",
+                         "shouldPublish":  false
+                     },
+                     {
+                         "projectFolder":  "apps/with-docker",
+                         "packageName":  "with-docker",
+                         "shouldPublish":  false
+                     }
+                 ],
+    "projectFolderMaxDepth":  4,
+    "pnpmVersion":  "9.15.9",
+    "rushVersion":  "5.177.1"
+}
