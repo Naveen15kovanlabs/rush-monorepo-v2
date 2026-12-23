@@ -1,9 +1,58 @@
-# Rush image workspace
+# Building six apps with Rush and GitHub Actions
 
-Node 24, Rush 5.177.1, PNPM 9.15.9. Six independent Git submodules, all on **main**. The parent owns the Rush lock and image recipes. Only the stock Rush-generated launchers are JavaScript; orchestration is Actions and Bash.
+We wanted developers to keep working in their own repositories without having to update a second repository every time they pushed a change. So we kept each app in its own Git repo and brought all six together here as Git submodules.
 
-| Child path (also RUSH_CHILD_PATH) | Fork source | Rush name | Build |
-|---|---|---|---|
+This parent repository manages the shared dependencies, build commands and Docker images. For a regular code change, you only need to push to the app’s `main` branch. GitHub Actions takes it from there.
+
+## What happens when you push?
+
+Say you fix a route in `express-demo`. The parent still points to the previous Express commit. If we built from that reference, your fix wouldn’t make it into the image.
+
+That’s why the child workflow sends the **exact commit SHA** along with the repository name, path and branch. It uses a temporary GitHub App token to send a `repository_dispatch` event to the parent.
+
+```text
+Push to express-demo on main
+    ↓
+Child workflow sends the commit SHA
+    ↓
+Parent verifies the commit and checks it out
+    ↓
+Rush installs dependencies with PNPM and builds Express
+    ↓
+Docker packages Express and publishes the image to GHCR
+    ↓
+Parent records the new Express commit
+```
+
+That last step is the **submodule pin update**. A pin is simply the commit the parent remembers for each app. If the build or image push fails, the pin stays where it was. If two apps finish around the same time, the workflow fetches the latest parent commit and retries without overwriting the other app’s update.
+
+We tested this first with Express, then pushed the other five updates close together. All six images were published, and we verified that the parent recorded the correct commit for every app.
+
+## Which apps get built?
+
+| What changed? | What the parent does |
+| --- | --- |
+| One child app | Builds and publishes only that app’s image. |
+| Only submodule pins in the parent | Builds the apps whose pins changed. |
+| Shared Rush settings, the lockfile or any other parent file | Rebuilds all six because the change could affect more than one app. |
+| A pull request in the parent | Runs the relevant builds without publishing images. |
+
+To rebuild a specific app or all six, open **Actions → Rush images → Run workflow** in the parent. Manual runs use the commits recorded in the parent. Only runs on `main` can publish.
+
+## Where to find an image
+
+Open [GitHub Packages](https://github.com/Naveen15kovanlabs?tab=packages&repo_name=rush-monorepo-v2) and select the app. Each new build appears as a version of the same package.
+
+For example, one Express image was tagged `abb12da-b8c6e0b` (shortened here). The first part identifies the Express commit. The second identifies the parent commit used for the build. This lets us tell two builds apart even when only the shared configuration changed.
+
+The workflow uses both full SHAs and skips tags that already exist. It stops after publishing and updating the pin. It doesn’t deploy the app.
+
+## The six applications
+
+We use the standalone `next-starter` project instead of pulling in the entire Next.js repository. The table shows how each child directory maps to its package in [rush.json](rush.json).
+
+| Child path | Fork source | Rush name | Build |
+| --- | --- | --- | --- |
 | apps/vite-react-boilerplate | [RicardoValdovinos](https://github.com/RicardoValdovinos/vite-react-boilerplate) | vite-react-boilerplate | tsc && vite build |
 | apps/vitereact-docker-template | [Buronn](https://github.com/Buronn/ViteReact-Docker-Template) | app (frontend/app) | vite build |
 | apps/next-starter | [allaboutapps](https://github.com/allaboutapps/next-starter) | next_starter | pnpm license-check && next build |
@@ -11,26 +60,57 @@ Node 24, Rush 5.177.1, PNPM 9.15.9. Six independent Git submodules, all on **mai
 | apps/fastify-typescript-starter | [inian](https://github.com/inian/fastify-typescript-starter) | fastify-typescipt-starter | tsc -p tsconfig.json |
 | apps/nestjs-starter | [wavezync](https://github.com/wavezync/nestjs-starter) | wavezync-nest-starter | nest build |
 
-## First publication (owner action)
+## What each folder does
 
-1. Use an empty parent and six public forks under one owner, retaining the original repository names and case. The Next.js app uses the standalone next-starter fork, not the Next.js framework repository. Relative [submodule URLs](.gitmodules) resolve beside the parent; change them to explicit HTTPS .git URLs if names/owners differ. Public read access is assumed; the parent token does not read other private repositories.
-2. **Publish all six local child main branches first.** The parent pins local commits, not upstream tips. They include [the notifier](templates/notify-parent.yml), Rush ignores, Express's missing build script, corrected Vite imports, compatible Fastify dependencies and Nest direct dependencies/health typing. From each child directory check `git remote -v`. The next-starter origin already points to the fork. Where origin is missing, add your own remote (`git remote add origin https://github.com/OWNER/REPO.git`) then `git push -u origin main`. Use credentials permitted to add workflow files. Upstream push URLs are disabled locally. If the fork advanced, fetch and merge without force, then update the parent gitlink and lock if needed.
-3. Publish parent main last and make it the default branch. Run `git submodule sync --recursive` after setting the parent origin. Enable Actions on each repo. Allow parent **GITHUB_TOKEN** contents:write for fast-forward pin commits to main, and packages:write for GHCR (grant Actions write access on existing packages). Branch rules must allow the bot's pin writes; otherwise reconcile via a reviewed parent PR. Pin pushes via GITHUB_TOKEN do not trigger another push workflow.
-4. In each trusted child, set Actions secret **PARENT_DISPATCH_TOKEN** to a fine-grained PAT scoped solely to the parent with **Contents: read/write** (Metadata read implicit), variable **RUSH_CHILD_PATH** from the table, then variable **RUSH_PARENT** = `OWNER/PARENT`. Protect child main and workflow edits: dispatch requires parent write access. No separate registry secret. For a GitHub App instead, install on the parent only with Contents read/write, mint an installation token with `actions/create-github-app-token` in each child using **APP_ID** and **APP_PRIVATE_KEY** and explicit parent owner/repositories, and use its output as GH_TOKEN instead of the PAT. Never commit credentials.
-5. Run **Rush images → Run workflow → all** on main, then test a child push and compare its SHA, image and parent gitlink. To change a child branch update both its notification trigger and .gitmodules branch. Keep the parent on main.
+| Folder | Purpose |
+| --- | --- |
+| [apps/](apps/) | Holds the six child repositories as Git submodules. |
+| [.github/workflows/](.github/workflows/) | Contains the [parent workflow](.github/workflows/images.yml) that coordinates builds, publishing and pin updates. |
+| [common/](common/) | Holds shared Rush settings, the PNPM lockfile and Rush command launchers. |
+| [ci/](ci/) | Contains the shell scripts and Docker recipes used by the parent workflow. |
+| [templates/](templates/) | Holds a copy of the [child notification workflow](templates/notify-parent.yml) for reuse. Editing this template does not update existing children. |
+| `.tools/` | Optional local tools, test files and logs. Git ignores this folder, and GitHub Actions does not need it. |
 
-## Local checks and CI behavior
+### Inside the CI folder
 
-After publication clone with `--recurse-submodules`. From the root:
+- [select.sh](ci/select.sh) chooses which apps to build.
+- [image.sh](ci/image.sh) packages the build output using the [React](ci/static.Dockerfile), [Next.js](ci/next.Dockerfile) or [Node.js](ci/node.Dockerfile) Dockerfile. [nginx.conf](ci/nginx.conf) controls how Nginx serves the React apps.
+- [pin.sh](ci/pin.sh) updates the child commit recorded in the parent and retries if another update lands first.
+
+## Working locally
+
+Use Node.js 24. The workspace pins Rush 5.177.1 and PNPM 9.15.9. To get the parent and all six apps together, run:
 
 ```sh
+git clone --recurse-submodules https://github.com/Naveen15kovanlabs/rush-monorepo-v2.git
+cd rush-monorepo-v2
 node common/scripts/install-run-rush.js install
 node common/scripts/install-run-rush.js rebuild
-# Example: append --to app to rebuild only Buronn's project.
 ```
 
-The [workflow](.github/workflows/images.yml) checks the child path, repo, branch and full SHA, verifies reachability, then checks out that exact revision. Parent pushes and PRs compare gitlinks; any other change (including shared config/locks) or unavailable base rebuilds all. Manual runs use pinned commits. These apps have no workspace dependents; expand selection before adding shared dependencies. The Next.js build runs a license check before compilation and needs PNPM on PATH. On Windows use the normal production build and `pnpm start` inside the app; standalone packaging requires symlink privileges and is enabled on Linux instead. For the Linux CI standalone output layout, set APP_TRACING_ROOT to the absolute monorepo root before building. Set RUNTIME_ENVIRONMENT to localhost, dev, staging or prod at runtime and configure the template API URLs before using its API features. The images use compiled static files, Next standalone output or PNPM production dependencies; runtime configuration such as Nest database settings is not bundled.
+To build just Express after installing dependencies, run:
 
-PRs and non-main manual runs never publish. The write-enabled jobs are separate from compilation. GHCR tags are `ghcr.io/<lowercase-owner>/<app-directory>:<child-sha>-<parent-input-sha>` so shared changes get new tags. Existing tags are skipped; restrict other package writers since GHCR tags are mutable outside this workflow. After successful dispatch publication, pinning retries normal non-force pushes against fresh main, preserving unrelated pins and skipping older/equal revisions. Diverged history or concurrent config edits require review and redispatch.
+```sh
+node common/scripts/install-run-rush.js rebuild --to express-demo
+```
 
-If dependencies change, do not bypass a failed install. Check out the new child commit locally, run `node common/scripts/install-run-rush.js update` and rebuild, then submit the gitlink and updated [Rush configuration](common/config/rush/) together in a parent PR. The parent lock, not individual template lockfiles, controls Rush installs.
+If you change an app’s dependencies, the shared PNPM lockfile may need an update. Check out the new child commit, run `node common/scripts/install-run-rush.js update` from the parent and rebuild. Submit the updated lockfile and child pin together in a parent pull request.
+
+The Next.js build needs PNPM on your PATH for its license check. On Windows, use `pnpm start` inside the app after building. CI creates the standalone package on Linux to avoid Windows symlink permission issues.
+
+## How we connected the repositories
+
+We installed a private GitHub App on **rush-monorepo-v2 only** with **Contents: Read and write** and the default **Metadata: Read** permission. We left webhooks disabled because each child workflow sends the notification itself.
+
+Each trusted child repository has a copy of [notify-parent.yml](templates/notify-parent.yml) in its own `.github/workflows/` directory. Under **Settings → Secrets and variables → Actions**, we configured:
+
+| Name | Type | Value |
+| --- | --- | --- |
+| `APP_CLIENT_ID` | Variable | The GitHub App’s Client ID, not its numeric App ID. |
+| `APP_PRIVATE_KEY` | Secret | The complete private key, including the PEM header and footer. |
+
+Keep the key out of Git and restrict who can change child workflows. Anyone who can use the key can request a token with write access to the parent.
+
+The parent uses its own `GITHUB_TOKEN` to publish packages and update pins. It needs `packages: write` for GHCR and `contents: write` for pin updates. Branch rules must allow those updates on `main`. No personal access token is needed.
+
+This setup assumes public child repositories under the same owner. If you reuse it elsewhere, check the [submodule URLs](.gitmodules), the owner and parent name in each notifier, and the selected branches. The notifier derives each child path from the lowercase repository name.

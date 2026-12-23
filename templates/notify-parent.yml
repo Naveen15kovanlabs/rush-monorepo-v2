@@ -5,17 +5,27 @@ on:
 permissions: {}
 jobs:
   notify:
-    if: ${{ !github.event.deleted && vars.RUSH_PARENT != '' }}
+    if: ${{ !github.event.deleted && github.repository_owner == 'Naveen15kovanlabs' }}
     runs-on: ubuntu-latest
+    env:
+      PARENT_REPO: rush-monorepo-v2
     steps:
+      - name: Create a temporary parent token
+        id: parent
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ env.PARENT_REPO }}
+          permission-contents: write
       - name: Dispatch the pushed commit
         env:
-          GH_TOKEN: ${{ secrets.PARENT_DISPATCH_TOKEN }}
-          PARENT: ${{ vars.RUSH_PARENT }}
-          CHILD_PATH: ${{ vars.RUSH_CHILD_PATH }}
+          GH_TOKEN: ${{ steps.parent.outputs.token }}
         run: |
           set -euo pipefail
-          jq -n --arg path "${CHILD_PATH:?}" --arg repo "$GITHUB_REPOSITORY" \
+          repo="${GITHUB_REPOSITORY#*/}"
+          jq -n --arg path "apps/${repo,,}" --arg repo "$GITHUB_REPOSITORY" \
             --arg sha "$GITHUB_SHA" --arg branch "$GITHUB_REF_NAME" \
             '{event_type:"child-push",client_payload:{$path,$repo,$sha,$branch}}' |
-            gh api --method POST "repos/${PARENT:?}/dispatches" --input -
+            gh api --method POST "repos/$GITHUB_REPOSITORY_OWNER/$PARENT_REPO/dispatches" --input -
