@@ -14,6 +14,7 @@ for attempt in {1..8}; do
     exit 1
   }
   old=$(git rev-parse "$base:$CHILD_PATH")
+  git -C "$CHILD_PATH" cat-file -e "$old^{commit}" 2>/dev/null || git -C "$CHILD_PATH" fetch origin "refs/heads/$CHILD_BRANCH"
   if git -C "$CHILD_PATH" merge-base --is-ancestor "$CHILD_SHA" "$old"; then
     echo 'Already pinned at this commit or a descendant.'
     exit 0

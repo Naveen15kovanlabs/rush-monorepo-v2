@@ -42,3 +42,12 @@ case "$GITHUB_EVENT_NAME" in
   *) exit 1 ;;
 esac
 echo "apps=$apps" >> "$GITHUB_OUTPUT"
+
+# Serialize publishers by the precise tag, even across manual and dispatch events.
+revisions='{}'
+for id in $(jq -r '.[]' <<<"$apps"); do
+  sha=$(git rev-parse "$GITHUB_SHA:apps/$id")
+  if [[ "$GITHUB_EVENT_NAME" == repository_dispatch ]]; then sha=$CHILD_SHA; fi
+  revisions=$(jq -c --arg id "$id" --arg sha "$sha" '.[$id] = $sha' <<<"$revisions")
+done
+echo "revisions=$revisions" >> "$GITHUB_OUTPUT"
