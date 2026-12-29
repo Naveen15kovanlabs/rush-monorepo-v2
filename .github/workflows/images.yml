@@ -1,4 +1,8 @@
 name: Rush images
+run-name: >-
+  ${{ github.event_name == 'repository_dispatch'
+      && format('Child Push → {0}', github.event.client_payload.repo)
+      || '' }}
 on:
   push:
     branches: [main]
