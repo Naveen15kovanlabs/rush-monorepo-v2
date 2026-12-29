@@ -25,14 +25,24 @@ case "$app" in
     cp "$dir/package.json" "$ctx/app/"
     case "$app" in
       express-demo) cp -a "$dir/server.js" "$dir/public" "$ctx/app/"; entry=server.js ;;
-      nestjs-starter) cp -a "$dir/dist" "$ctx/app/"; entry=dist/src/main.js ;;
+      nestjs-starter)
+        cp -a "$dir/dist" "$ctx/app/"
+        # Nest generates src/schema.gql at startup as the non-root node user.
+        mkdir "$ctx/app/src"
+        entry=dist/src/main.js ;;
       fastify-typescript-starter) cp -a "$dir/dist" "$ctx/app/"; entry=dist/server.js ;;
       *) exit 1 ;;
     esac
     test -f "$ctx/app/$entry"
     recipe=node ;;
 esac
-docker build -f "ci/$recipe.Dockerfile" --build-arg "ENTRY=${entry:-}" \
+build=(docker build)
+if [[ ${IMAGE_CACHE_GHA:-} == 1 ]]; then
+  build=(docker buildx build --load
+    --cache-from "type=gha,version=2,scope=image-$app"
+    --cache-to "type=gha,version=2,scope=image-$app,mode=max,ignore-error=true")
+fi
+"${build[@]}" -f "ci/$recipe.Dockerfile" --build-arg "ENTRY=${entry:-}" \
   --label "org.opencontainers.image.revision=$sha" \
   --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
   -t "local/$app:$sha" "$ctx"

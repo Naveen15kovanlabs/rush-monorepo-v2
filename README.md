@@ -19,7 +19,11 @@ Parent verifies the commit and checks it out
     ↓
 Rush installs dependencies with PNPM and builds Express
     ↓
-Docker packages Express and publishes the image to GHCR
+Unit tests run, then Docker packages Express
+    ↓
+The container smoke test and Trivy scan pass
+    ↓
+The publish job downloads only the Express image and pushes it to GHCR
     ↓
 Parent records the new Express commit
 ```
@@ -38,6 +42,12 @@ We tested this first with Express, then pushed the other five updates close toge
 | A pull request in the parent | Runs the relevant builds without publishing images. |
 
 To rebuild a specific app or all six, open **Actions → Rush images → Run workflow** in the parent. Manual runs use the commits recorded in the parent. Only runs on `main` can publish.
+
+## What blocks publishing?
+
+Each selected app runs its own [image workflow](.github/workflows/image.yml). A failed build, [unit test](ci/unit.sh), [container smoke test](ci/smoke.sh), or Trivy scan blocks that app without cancelling the others. Shared failures such as an invalid Rush lockfile can still affect every app.
+
+The smoke test starts the image and checks an HTTP response. NestJS also gets a temporary PostgreSQL database for its health endpoint. Trivy scans the exact image archive for critical vulnerabilities, including those without a fix. Pull requests run the checks without publishing. Only successful main-branch builds upload an app-specific archive to a separate publishing job.
 
 ## Where to find an image
 
