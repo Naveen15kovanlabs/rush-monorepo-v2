@@ -79,12 +79,15 @@ importers:
       '@apollo/server':
         specifier: ^4.11.3
         version: 4.13.0(graphql@16.15.0)
+      '@as-integrations/express5':
+        specifier: 1.1.2
+        version: 1.1.2(@apollo/server@4.13.0(graphql@16.15.0))(express@5.3.0)
       '@nanogiants/nestjs-swagger-api-exception-decorator':
         specifier: ^1.7.2
         version: 1.7.4(@nestjs/common@11.2.15(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/swagger@11.4.8(@nestjs/common@11.2.15(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.15)(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2))(rxjs@7.8.2)
       '@nestjs/apollo':
         specifier: ^13.0.2
-        version: 13.4.5(@apollo/server@4.13.0(graphql@16.15.0))(@nestjs/common@11.2.15(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.15)(@nestjs/graphql@13.4.5(@nestjs/common@11.2.15(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.15)(class-transformer@0.5.1)(class-validator@0.14.4)(graphql@16.15.0)(reflect-metadata@0.2.2)(ts-morph@27.0.2))(graphql@16.15.0)
+        version: 13.4.5(@apollo/server@4.13.0(graphql@16.15.0))(@as-integrations/express5@1.1.2(@apollo/server@4.13.0(graphql@16.15.0))(express@5.3.0))(@nestjs/common@11.2.15(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.15)(@nestjs/graphql@13.4.5(@nestjs/common@11.2.15(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.15)(class-transformer@0.5.1)(class-validator@0.14.4)(graphql@16.15.0)(reflect-metadata@0.2.2)(ts-morph@27.0.2))(graphql@16.15.0)
       '@nestjs/common':
         specifier: ^11.0.9
         version: 11.2.15(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -841,6 +844,13 @@ packages:
   '@arr/every@1.0.1':
     resolution: {integrity: sha512-UQFQ6SgyJ6LX42W8rHCs8KVc0JS0tzVL9ct4XYedJukskYVWTo49tNiMEK9C2HTyarbNiT/RVIRSY82vH+6sTg==}
     engines: {node: '>=4'}
+
+  '@as-integrations/express5@1.1.2':
+    resolution: {integrity: sha512-BxfwtcWNf2CELDkuPQxi5Zl3WqY/dQVJYafeCBOGoFQjv5M0fjhxmAFZ9vKx/5YKKNeok4UY6PkFbHzmQrdxIA==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@apollo/server': ^4.0.0 || ^5.0.0
+      express: ^5.0.0
 
   '@asamuzakjp/css-color@5.1.11':
     resolution: {integrity: sha512-KVw6qIiCTUQhByfTd78h2yD1/00waTmm9uy/R7Ck/ctUyAPj+AEDLkQIdJW0T8+qGgj3j5bpNKK7Q3G+LedJWg==}
@@ -13432,6 +13442,11 @@ snapshots:
 
   '@arr/every@1.0.1': {}
 
+  '@as-integrations/express5@1.1.2(@apollo/server@4.13.0(graphql@16.15.0))(express@5.3.0)':
+    dependencies:
+      '@apollo/server': 4.13.0(graphql@16.15.0)
+      express: 5.3.0
+
   '@asamuzakjp/css-color@5.1.11':
     dependencies:
       '@asamuzakjp/generational-cache': 1.0.1
@@ -16667,7 +16682,7 @@ snapshots:
       '@tybys/wasm-util': 0.11.3
     optional: true
 
-  '@nestjs/apollo@13.4.5(@apollo/server@4.13.0(graphql@16.15.0))(@nestjs/common@11.2.15(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.15)(@nestjs/graphql@13.4.5(@nestjs/common@11.2.15(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.15)(class-transformer@0.5.1)(class-validator@0.14.4)(graphql@16.15.0)(reflect-metadata@0.2.2)(ts-morph@27.0.2))(graphql@16.15.0)':
+  '@nestjs/apollo@13.4.5(@apollo/server@4.13.0(graphql@16.15.0))(@as-integrations/express5@1.1.2(@apollo/server@4.13.0(graphql@16.15.0))(express@5.3.0))(@nestjs/common@11.2.15(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.15)(@nestjs/graphql@13.4.5(@nestjs/common@11.2.15(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.15)(class-transformer@0.5.1)(class-validator@0.14.4)(graphql@16.15.0)(reflect-metadata@0.2.2)(ts-morph@27.0.2))(graphql@16.15.0)':
     dependencies:
       '@apollo/server': 4.13.0(graphql@16.15.0)
       '@apollo/server-plugin-landing-page-graphql-playground': 4.0.1(@apollo/server@4.13.0(graphql@16.15.0))
@@ -16678,6 +16693,8 @@ snapshots:
       iterall: 1.3.0
       lodash.omit: 4.18.0
       tslib: 2.8.1
+    optionalDependencies:
+      '@as-integrations/express5': 1.1.2(@apollo/server@4.13.0(graphql@16.15.0))(express@5.3.0)
 
   '@nestjs/cli@11.0.24(@swc/core@1.16.32(@swc/helpers@0.5.24))(@types/node@20.19.43)(prettier@3.10.3)':
     dependencies:
