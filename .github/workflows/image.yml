@@ -87,7 +87,9 @@ jobs:
           input: images/${{ inputs.app }}.${{ inputs.revision }}.tar
           scanners: vuln
           severity: CRITICAL
-          ignore-unfixed: 'false'
+          # Do not block releases on vendor-marked CVEs with no available fix.
+          # Fixed CRITICAL vulnerabilities still fail this job.
+          ignore-unfixed: 'true'
           exit-code: '1'
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
