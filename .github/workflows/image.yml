@@ -33,15 +33,19 @@ jobs:
           submodules: true
           fetch-depth: 0
           persist-credentials: false
-      - name: Verify branch membership and switch to exact child revision
-        if: github.event_name == 'repository_dispatch'
+      - name: Verify app and exact child revision
         run: |
           set -euo pipefail
-          cd "$CHILD_PATH"
-          git fetch origin "refs/heads/$CHILD_BRANCH"
-          git merge-base --is-ancestor "$CHILD_SHA" FETCH_HEAD
-          git checkout --detach "$CHILD_SHA"
-          test "$(git rev-parse HEAD)" = "$CHILD_SHA"
+          [[ "$APP" =~ ^[a-z0-9][a-z0-9-]*$ && "$REVISION" =~ ^[a-f0-9]{40}$ ]]
+          path="apps/$APP"
+          branch=$(git config -f .gitmodules "submodule.$path.branch")
+          if [[ "$GITHUB_EVENT_NAME" == repository_dispatch ]]; then
+            [[ "$CHILD_PATH" == "$path" && "$CHILD_SHA" == "$REVISION" && "$CHILD_BRANCH" == "$branch" ]]
+            git -C "$path" fetch origin "refs/heads/$branch"
+            git -C "$path" merge-base --is-ancestor "$REVISION" FETCH_HEAD
+            git -C "$path" checkout --detach "$REVISION"
+          fi
+          test "$(git -C "$path" rev-parse HEAD)" = "$REVISION"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -92,7 +96,7 @@ jobs:
           ignore-unfixed: 'true'
           exit-code: '1'
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && contains(fromJSON('["push","repository_dispatch","workflow_dispatch"]'), github.event_name)
         with:
           name: image-${{ inputs.app }}
           path: images/${{ inputs.app }}.${{ inputs.revision }}.tar
@@ -102,7 +106,7 @@ jobs:
 
   publish:
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && contains(fromJSON('["push","repository_dispatch","workflow_dispatch"]'), github.event_name)
     runs-on: ubuntu-latest
     permissions:
       packages: write
@@ -111,33 +115,35 @@ jobs:
       group: ghcr-${{ inputs.app }}-${{ github.sha }}-${{ inputs.revision }}
       cancel-in-progress: false
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: image-${{ inputs.app }}
-          path: images
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Push only absent SHA tags
-        env:
-          app: ${{ inputs.app }}
-          expected: ${{ inputs.revision }}
+      # Keep the lookup and push under the same per-tag concurrency lock.
+      - name: Check for an existing SHA tag
+        id: lookup
         run: |
           set -euo pipefail
-          files=(images/"$app".*.tar)
-          test "${#files[@]}" = 1
-          sha=${files[0]%.tar}
-          sha=${sha##*.}
-          [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
-          test "$sha" = "$expected"
-          tag="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$app:$sha-$GITHUB_SHA"
+          tag="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$APP:$REVISION-$GITHUB_SHA"
           if docker manifest inspect "$tag" > /dev/null 2>err; then
             echo "Already published: $tag"
             exit 0
           fi
-          grep -Eiq 'manifest unknown|no such manifest|manifest_unknown|: not found' err || { cat err; exit 1; }
-          docker load -i "${files[0]}"
-          docker tag "local/$app:$sha" "$tag"
-          docker push "$tag"
+          grep -Eiq 'manifest unknown|no such manifest|manifest_unknown' err ||
+            grep -Fq "$tag: not found" err || { cat err >&2; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.lookup.outputs.tag != ''
+        with:
+          name: image-${{ inputs.app }}
+          path: images
+      - name: Publish the verified image
+        if: steps.lookup.outputs.tag != ''
+        env:
+          TAG: ${{ steps.lookup.outputs.tag }}
+        run: |
+          set -euo pipefail
+          docker load -i "images/$APP.$REVISION.tar"
+          docker tag "local/$APP:$REVISION" "$TAG"
+          docker push "$TAG"
