@@ -13,6 +13,8 @@ case "$app" in
     recipe=static ;;
   next-starter)
     cp -a "$dir/.next/standalone/." "$ctx/app/"
+    # Next's standalone trace can include Storybook's build-only esbuild binaries.
+    cp ci/next.dockerignore "$ctx/.dockerignore"
     target="$ctx/app/apps/next-starter"
     test -f "$target/server.js"
     cp -a "$dir/public" "$target/"
