@@ -38,10 +38,13 @@ We tested this first with Express, then pushed the other five updates close toge
 | --- | --- |
 | One child app | Builds and publishes only that app’s image. |
 | Only submodule pins in the parent | Builds the apps whose pins changed. |
-| Shared Rush settings, the lockfile or any other parent file | Rebuilds all six because the change could affect more than one app. |
+| Only the parent README or files under `docs/` | Skips image jobs. These paths are also ignored when mixed with pin changes. |
+| Shared Rush settings, the lockfile or other parent files | Checks all six because the change could affect more than one app. |
 | A pull request in the parent | Runs the relevant builds without publishing images. |
 
-To rebuild a specific app or all six, open **Actions → Rush images → Run workflow** in the parent. Manual runs use the commits recorded in the parent. Only runs on `main` can publish.
+To verify a specific app or all six, open **Actions → Rush images → Run workflow** in the parent. Manual runs use the commits recorded in the parent. Only runs on `main` can publish.
+
+Each image job checks out all project manifests but installs only the selected Rush package and its dependencies. CI uses [Rush output settings](ci/rush-project.json) for the four apps that generate `dist/`. Next.js caches its standalone server, static assets and generated license file directly because the server includes symlinks. Express always runs its syntax check. Cache keys include the child commit, Node version, platform, Rush configuration, lockfile and image workflow. Cache hits do not bypass unit tests, image packaging, smoke tests or scanning.
 
 ## What blocks publishing?
 

@@ -24,11 +24,14 @@ case "$GITHUB_EVENT_NAME" in
     fi
     ;;
   push|pull_request)
-    # Missing history or any non-gitlink change: conservatively build everything.
+    # Missing history and unknown shared changes still build everything.
     if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
       git diff --no-renames --name-only -z "$BASE" "$GITHUB_SHA" > "$RUNNER_TEMP/paths"
       selected='[]'
       while IFS= read -r -d '' path; do
+        case "$path" in
+          README.md|docs/*) continue ;;
+        esac
         id=${path#apps/}
         if [[ "$path" != apps/* ]] || ! jq -e --arg id "$id" 'index($id) != null' <<<"$apps" >/dev/null; then
           selected=$apps
